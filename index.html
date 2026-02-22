@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revision Priority Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <header class="hero">
+      <p class="eyebrow">Study planning</p>
+      <h1>Revision Priority Studio</h1>
+      <p class="subtitle">
+        Add exams, track topics, and log learning sessions with confidence and results.
+      </p>
+    </header>
+
+    <section class="layout">
+      <aside class="panel">
+        <section class="sync-panel">
+          <h2>Cloud Sync</h2>
+          <p id="sync-mode" class="sync-note"></p>
+
+          <div id="sync-config-warning" class="soft-empty hidden">
+            Cloud sync is disabled. Add your Supabase URL and anon key in <code>config.js</code>.
+          </div>
+
+          <form id="auth-form" class="stack-form">
+            <label for="auth-email">Email</label>
+            <input id="auth-email" name="authEmail" type="email" placeholder="you@example.com" autocomplete="email">
+            <button id="auth-submit" type="submit">Send magic link</button>
+          </form>
+
+          <div class="sync-actions">
+            <button id="refresh-cloud" type="button" class="ghost-button">Refresh cloud</button>
+            <button id="migrate-local" type="button" class="ghost-button">Upload local data</button>
+            <button id="sign-out" type="button" class="ghost-button">Sign out</button>
+          </div>
+
+          <p id="auth-status" class="sync-status">Not connected.</p>
+        </section>
+
+        <hr class="section-divider">
+
+        <h2>Add Exam</h2>
+        <form id="exam-form" class="stack-form">
+          <label for="exam-name">Exam name</label>
+          <input id="exam-name" name="examName" type="text" placeholder="Biology Final" required>
+
+          <label for="exam-date">Exam date</label>
+          <input id="exam-date" name="examDate" type="date" required>
+
+          <button type="submit">Create exam</button>
+        </form>
+
+        <div class="section-title">
+          <h3>Exams</h3>
+        </div>
+        <div id="exam-list" class="exam-list"></div>
+      </aside>
+
+      <section class="panel">
+        <div id="exam-detail-empty" class="empty-state">
+          <h2>No exam selected</h2>
+          <p>Create an exam on the left, then add topics and sessions.</p>
+        </div>
+
+        <div id="exam-detail" class="hidden">
+          <section class="exam-meta">
+            <h2 id="selected-exam-title"></h2>
+            <div class="meta-row">
+              <span id="selected-exam-date"></span>
+              <span id="selected-exam-countdown" class="pill"></span>
+            </div>
+            <div class="progress-wrap">
+              <div class="progress-label-row">
+                <span>Readiness</span>
+                <span id="selected-exam-progress-text">0%</span>
+              </div>
+              <div class="progress-bar">
+                <div id="selected-exam-progress-fill"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-grid">
+            <div>
+              <h3>Add Topic</h3>
+              <form id="topic-form" class="stack-form">
+                <label for="topic-name">Topic name</label>
+                <input id="topic-name" name="topicName" type="text" placeholder="Cell division" required>
+                <button type="submit">Add topic</button>
+              </form>
+            </div>
+
+            <div>
+              <h3>Record Session</h3>
+              <form id="session-form" class="stack-form">
+                <label for="session-topic">Topic</label>
+                <select id="session-topic" name="topicId"></select>
+
+                <label for="session-date">Session date</label>
+                <input id="session-date" name="sessionDate" type="date" required>
+
+                <label for="session-result">Result (%)</label>
+                <input id="session-result" name="result" type="number" min="0" max="100" placeholder="75" required>
+
+                <label for="session-confidence">Confidence (1-5)</label>
+                <select id="session-confidence" name="confidence" required>
+                  <option value="1">1 - Very low</option>
+                  <option value="2">2 - Low</option>
+                  <option value="3" selected>3 - Medium</option>
+                  <option value="4">4 - High</option>
+                  <option value="5">5 - Very high</option>
+                </select>
+
+                <button type="submit">Save session</button>
+              </form>
+            </div>
+          </section>
+
+          <section class="topics-section">
+            <div class="section-title">
+              <h3>Priority Topics</h3>
+              <p>Higher score means you should study this topic sooner.</p>
+            </div>
+            <div id="topic-list" class="topic-list"></div>
+          </section>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js"></script>
+</body>
+</html>
