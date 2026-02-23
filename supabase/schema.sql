@@ -26,6 +26,12 @@ create table if not exists public.study_sessions (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.app_owner (
+  singleton boolean primary key default true check (singleton),
+  owner_user_id uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now()
+);
+
 create index if not exists exams_user_id_exam_date_idx
   on public.exams (user_id, exam_date);
 
@@ -39,53 +45,86 @@ alter table public.exams enable row level security;
 alter table public.topics enable row level security;
 alter table public.study_sessions enable row level security;
 
+-- Prevent direct reads of owner metadata from client roles.
+revoke all on table public.app_owner from anon, authenticated;
+
+create or replace function public.is_owner()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select auth.uid() is not null and exists (
+    select 1
+    from public.app_owner
+    where singleton = true
+      and owner_user_id = auth.uid()
+  );
+$$;
+
+revoke all on function public.is_owner() from public;
+grant execute on function public.is_owner() to anon, authenticated;
+
 drop policy if exists exams_select_own on public.exams;
 drop policy if exists exams_insert_own on public.exams;
 drop policy if exists exams_update_own on public.exams;
 drop policy if exists exams_delete_own on public.exams;
+drop policy if exists exams_select_owner_only on public.exams;
+drop policy if exists exams_insert_owner_only on public.exams;
+drop policy if exists exams_update_owner_only on public.exams;
+drop policy if exists exams_delete_owner_only on public.exams;
 
 drop policy if exists topics_select_own on public.topics;
 drop policy if exists topics_insert_own on public.topics;
 drop policy if exists topics_update_own on public.topics;
 drop policy if exists topics_delete_own on public.topics;
+drop policy if exists topics_select_owner_only on public.topics;
+drop policy if exists topics_insert_owner_only on public.topics;
+drop policy if exists topics_update_owner_only on public.topics;
+drop policy if exists topics_delete_owner_only on public.topics;
 
 drop policy if exists sessions_select_own on public.study_sessions;
 drop policy if exists sessions_insert_own on public.study_sessions;
 drop policy if exists sessions_update_own on public.study_sessions;
 drop policy if exists sessions_delete_own on public.study_sessions;
+drop policy if exists sessions_select_owner_only on public.study_sessions;
+drop policy if exists sessions_insert_owner_only on public.study_sessions;
+drop policy if exists sessions_update_owner_only on public.study_sessions;
+drop policy if exists sessions_delete_owner_only on public.study_sessions;
 
-create policy exams_select_own on public.exams
-  for select using (auth.uid() = user_id);
+create policy exams_select_owner_only on public.exams
+  for select using (public.is_owner() and user_id = auth.uid());
 
-create policy exams_insert_own on public.exams
-  for insert with check (auth.uid() = user_id);
+create policy exams_insert_owner_only on public.exams
+  for insert with check (public.is_owner() and user_id = auth.uid());
 
-create policy exams_update_own on public.exams
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy exams_update_owner_only on public.exams
+  for update using (public.is_owner() and user_id = auth.uid()) with check (public.is_owner() and user_id = auth.uid());
 
-create policy exams_delete_own on public.exams
-  for delete using (auth.uid() = user_id);
+create policy exams_delete_owner_only on public.exams
+  for delete using (public.is_owner() and user_id = auth.uid());
 
-create policy topics_select_own on public.topics
-  for select using (auth.uid() = user_id);
+create policy topics_select_owner_only on public.topics
+  for select using (public.is_owner() and user_id = auth.uid());
 
-create policy topics_insert_own on public.topics
-  for insert with check (auth.uid() = user_id);
+create policy topics_insert_owner_only on public.topics
+  for insert with check (public.is_owner() and user_id = auth.uid());
 
-create policy topics_update_own on public.topics
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy topics_update_owner_only on public.topics
+  for update using (public.is_owner() and user_id = auth.uid()) with check (public.is_owner() and user_id = auth.uid());
 
-create policy topics_delete_own on public.topics
-  for delete using (auth.uid() = user_id);
+create policy topics_delete_owner_only on public.topics
+  for delete using (public.is_owner() and user_id = auth.uid());
 
-create policy sessions_select_own on public.study_sessions
-  for select using (auth.uid() = user_id);
+create policy sessions_select_owner_only on public.study_sessions
+  for select using (public.is_owner() and user_id = auth.uid());
 
-create policy sessions_insert_own on public.study_sessions
-  for insert with check (auth.uid() = user_id);
+create policy sessions_insert_owner_only on public.study_sessions
+  for insert with check (public.is_owner() and user_id = auth.uid());
 
-create policy sessions_update_own on public.study_sessions
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy sessions_update_owner_only on public.study_sessions
+  for update using (public.is_owner() and user_id = auth.uid()) with check (public.is_owner() and user_id = auth.uid());
 
-create policy sessions_delete_own on public.study_sessions
-  for delete using (auth.uid() = user_id);
+create policy sessions_delete_owner_only on public.study_sessions
+  for delete using (public.is_owner() and user_id = auth.uid());

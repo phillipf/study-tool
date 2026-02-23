@@ -17,6 +17,7 @@ const state = {
   selectedExamId: initialLocalState.selectedExamId,
   supabaseClient: null,
   supabaseConfigured: false,
+  ownerUserId: null,
   currentUser: null,
   isBusy: false
 };
@@ -88,6 +89,7 @@ async function initializeSupabase() {
     return;
   }
 
+  state.ownerUserId = config.ownerUserId;
   state.supabaseConfigured = true;
   state.supabaseClient = sdk.createClient(config.supabaseUrl, config.supabaseAnonKey, {
     auth: {
@@ -126,12 +128,30 @@ async function applySession(session, source) {
 
   if (!state.currentUser) {
     setSyncStatus("Signed out. Using local cache.", "warn");
-    const cached = loadState();
-    state.exams = cached.exams;
-    state.selectedExamId = cached.selectedExamId;
-    ensureSelectedExam();
+    restoreLocalCacheState();
     updateSyncUi();
     render();
+    return;
+  }
+
+  if (state.ownerUserId && state.currentUser.id !== state.ownerUserId) {
+    const disallowedEmail = state.currentUser.email || "unknown user";
+    state.currentUser = null;
+    restoreLocalCacheState();
+    updateSyncUi();
+    render();
+
+    setSyncStatus(
+      `Access denied for ${disallowedEmail}. This app is locked to a single owner account.`,
+      "danger"
+    );
+
+    if (state.supabaseClient) {
+      const { error } = await state.supabaseClient.auth.signOut();
+      if (error) {
+        console.error("Failed to sign out unauthorized user", error);
+      }
+    }
     return;
   }
 
@@ -185,7 +205,8 @@ async function onAuthSubmit(event) {
     const { error } = await state.supabaseClient.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: window.location.origin
+        emailRedirectTo: window.location.origin,
+        shouldCreateUser: false
       }
     });
 
@@ -957,12 +978,19 @@ function getSupabaseConfig() {
 
   const supabaseUrl = typeof config.supabaseUrl === "string" ? config.supabaseUrl.trim() : "";
   const supabaseAnonKey = typeof config.supabaseAnonKey === "string" ? config.supabaseAnonKey.trim() : "";
+  const ownerUserIdRaw = typeof config.ownerUserId === "string" ? config.ownerUserId.trim() : "";
+  const ownerUserId = ownerUserIdRaw ? ownerUserIdRaw.toLowerCase() : null;
 
   if (!supabaseUrl || !supabaseAnonKey) {
     return null;
   }
 
-  return { supabaseUrl, supabaseAnonKey };
+  if (ownerUserId && !isUuid(ownerUserId)) {
+    setSyncStatus("Cloud sync disabled: APP_CONFIG.ownerUserId is not a valid UUID.", "danger");
+    return null;
+  }
+
+  return { supabaseUrl, supabaseAnonKey, ownerUserId };
 }
 
 function isCloudMode() {
@@ -1267,7 +1295,9 @@ function updateSyncUi() {
   elements.migrateLocal.disabled = state.isBusy || !signedIn;
   elements.syncMode.textContent = cloudMode
     ? `Mode: cloud sync (${state.currentUser.email})`
-    : "Mode: local cache (sign in to sync)";
+    : state.ownerUserId
+      ? "Mode: local cache (owner lock enabled, sign in to sync)"
+      : "Mode: local cache (sign in to sync)";
 }
 
 function setSyncStatus(message, tone) {
@@ -1305,4 +1335,15 @@ function deepCloneExams(exams) {
   } catch (error) {
     return [];
   }
+}
+
+function restoreLocalCacheState() {
+  const cached = loadState();
+  state.exams = cached.exams;
+  state.selectedExamId = cached.selectedExamId;
+  ensureSelectedExam();
+}
+
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
